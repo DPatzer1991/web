@@ -1,5 +1,5 @@
 <template>
-  <section class="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 py-8 sm:px-8">
+  <section class="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 sm:px-8">
 
     <!-- Breadcrumb: the CA list is the only parent, so one level is enough -->
     <nav class="flex items-center gap-2 text-[13px]" aria-label="Breadcrumb">
@@ -42,21 +42,21 @@
     </p>
 
     <template v-else>
-      <div class="overflow-x-auto rounded-[18px] border border-[#ECE7EE] bg-white">
+      <div ref="tableTop" class="overflow-x-auto rounded-[18px] border border-[#ECE7EE] bg-white">
         <table class="w-full border-collapse text-left">
           <thead>
             <tr class="border-b border-[#F0EEF4]">
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Certificate</th>
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Issued / by</th>
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Expires</th>
-              <th class="w-[220px] px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Remaining</th>
+              <th class="w-55 px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Remaining</th>
               <th class="px-5 py-3.5 text-right text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">PEM</th>
             </tr>
           </thead>
 
           <tbody>
             <tr
-              v-for="c in visibleCrts"
+              v-for="c in pageItems"
               :key="c.name"
               class="border-b border-[#F4F3F7] last:border-0"
               :class="rowTone(c)"
@@ -122,7 +122,7 @@
                   </span>
                   <span class="text-[12.5px] font-bold" :class="tone(c).text">{{ tone(c).label }}</span>
                 </div>
-                <div class="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[#EDEBF1]">
+                <div class="mt-1.5 h-1.25 w-full overflow-hidden rounded-full bg-[#EDEBF1]">
                   <div class="h-full rounded-full" :class="tone(c).bar" :style="{ width: remaining(c) }" />
                 </div>
               </td>
@@ -181,17 +181,62 @@
         </table>
       </div>
 
-      <!-- Count line plus the switch for expired entries -->
-      <p class="text-[13px] text-[#4B5063]">
-        Showing {{ visibleCrts.length }} of {{ crts.length }}
-        {{ crts.length === 1 ? 'certificate' : 'certificates' }}
-        <template v-if="expiredCount > 0">
-          – {{ expiredCount }} expired
-          <button type="button" class="font-bold text-[#2457C5] underline" @click="showExpired = !showExpired">
-            {{ showExpired ? 'hide' : 'show' }}
+      <!-- Count line, expired switch and pager -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <p class="text-[13px] text-[#4B5063]">
+          <template v-if="total">
+            Showing {{ from }}–{{ to }} of {{ total }}
+            {{ total === 1 ? 'certificate' : 'certificates' }}
+          </template>
+          <template v-else>No certificates to show</template>
+          <template v-if="expiredCount > 0">
+            – {{ expiredCount }} expired
+            <button type="button" class="font-bold text-[#2457C5] underline" @click="showExpired = !showExpired">
+              {{ showExpired ? 'hide' : 'show' }}
+            </button>
+          </template>
+        </p>
+
+        <!-- Only rendered once there is more than one page to turn to. -->
+        <nav v-if="pageCount > 1" class="flex items-center gap-1" aria-label="Pagination">
+          <button
+            type="button"
+            class="flex size-8 items-center justify-center rounded-[8px] border border-[#ECE7EE] bg-white text-[#4B5063] hover:bg-[#FAFAFD] disabled:opacity-40"
+            :disabled="page === 1"
+            aria-label="Previous page"
+            @click="goTo(page - 1)"
+          >
+            <UIcon name="i-lucide-chevron-left" class="size-4" />
           </button>
-        </template>
-      </p>
+
+          <template v-for="(p, i) in pages" :key="i">
+            <span v-if="p === null" class="px-1 text-[13px] text-[#9A97A6]" aria-hidden="true">…</span>
+            <button
+              v-else
+              type="button"
+              class="flex size-8 items-center justify-center rounded-[8px] border text-[13px] font-bold"
+              :class="p === page
+                ? 'border-[#2457C5] bg-[#F3F7FE] text-[#2457C5]'
+                : 'border-[#ECE7EE] bg-white text-[#4B5063] hover:bg-[#FAFAFD]'"
+              :aria-current="p === page ? 'page' : undefined"
+              :aria-label="`Page ${p}`"
+              @click="goTo(p)"
+            >
+              {{ p }}
+            </button>
+          </template>
+
+          <button
+            type="button"
+            class="flex size-8 items-center justify-center rounded-[8px] border border-[#ECE7EE] bg-white text-[#4B5063] hover:bg-[#FAFAFD] disabled:opacity-40"
+            :disabled="page === pageCount"
+            aria-label="Next page"
+            @click="goTo(page + 1)"
+          >
+            <UIcon name="i-lucide-chevron-right" class="size-4" />
+          </button>
+        </nav>
+      </div>
     </template>
 
     <!--
@@ -349,6 +394,33 @@ const expiredCount = computed(() => sorted.value.filter(isExpired).length)
 const visibleCrts = computed(() =>
   showExpired.value ? sorted.value : sorted.value.filter(c => !isExpired(c))
 )
+
+/* --- Paging ------------------------------------------------------------ */
+
+/**
+ * 20 rows per page, cut from the list that is already sorted and filtered
+ * above - so paging never disagrees with what the expired switch shows.
+ */
+const { page, pageCount, pageItems, pages, from, to, total, go } =
+  usePagination(visibleCrts, 20)
+
+const tableTop = useTemplateRef<HTMLElement>('tableTop')
+
+/**
+ * Turning a page scrolls back to the top of the table.
+ *
+ * With 20 rows the pager sits below the fold, so without this the next page
+ * would start wherever the previous one ended, its first rows unseen.
+ */
+const goTo = (p: number) => {
+  go(p)
+  tableTop.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// Showing or hiding expired entries changes what the list contains. Starting
+// over at the top is less confusing than landing mid-list on a page that now
+// holds different certificates.
+watch(showExpired, () => goTo(1))
 
 /* --- PEM actions -------------------------------------------------------- */
 
