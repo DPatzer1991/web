@@ -42,6 +42,27 @@
     </p>
 
     <template v-else>
+      <!-- Filters the loaded list; the script says why this does not go
+           through the API. -->
+      <div class="flex items-center gap-2.5 rounded-[12px] border border-[#ECE7EE] bg-white px-3.5 py-2.5">
+        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[#9A97A6]" />
+        <input
+          v-model.trim="query"
+          type="search"
+          placeholder="Filter by name, serial or who claimed it"
+          class="min-w-0 flex-1 border-0 bg-transparent text-[14.5px] text-[#12172B] outline-none placeholder:text-[#9A97A6]"
+          aria-label="Filter certificates"
+        >
+        <button
+          v-if="query"
+          type="button"
+          class="shrink-0 text-[13px] font-bold text-[#2457C5] hover:underline"
+          @click="query = ''"
+        >
+          Clear
+        </button>
+      </div>
+
       <div ref="tableTop" class="overflow-x-auto rounded-[18px] border border-[#ECE7EE] bg-white">
         <table class="w-full border-collapse text-left">
           <thead>
@@ -171,10 +192,11 @@
                 </div>
               </td>
             </tr>
-
             <tr v-if="!visibleCrts.length">
               <td colspan="5" class="px-5 py-10 text-center text-[15px] text-[#4B5063]">
-                {{ crts.length ? 'All certificates of this CA have expired.' : 'No certificates issued by this CA yet.' }}
+                <template v-if="query">No certificate matches “{{ query }}”.</template>
+                <template v-else-if="crts.length">All certificates of this CA have expired.</template>
+                <template v-else>No certificates issued by this CA yet.</template>
               </td>
             </tr>
           </tbody>
@@ -187,6 +209,7 @@
           <template v-if="total">
             Showing {{ from }}–{{ to }} of {{ total }}
             {{ total === 1 ? 'certificate' : 'certificates' }}
+            <template v-if="query">matching “{{ query }}”</template>
           </template>
           <template v-else>No certificates to show</template>
           <template v-if="expiredCount > 0">
@@ -390,10 +413,45 @@ const showExpired = ref(false)
 const sorted = computed(() =>
   [...crts.value].sort((a, b) => +new Date(a.validTo) - +new Date(b.validTo))
 )
-const expiredCount = computed(() => sorted.value.filter(isExpired).length)
+
+/* --- Search ------------------------------------------------------------ */
+
+/**
+ * Filters the loaded list in the browser rather than through the API.
+ *
+ * The daemon's `search` parameter matches only the certificate's primary
+ * name, and only against the reversed FQDN - `example.com` without a
+ * trailing dot finds nothing. Since the full list is loaded here anyway, a
+ * local filter is both more forgiving and more useful: it covers the serial
+ * number and who claimed the certificate as well.
+ */
+const query = ref('')
+
+/** Everything a certificate can be found by, as one lowercase string. */
+const haystack = (c: Crt) =>
+  [c.name, c.serial, c.claimedBy?.name, c.claimedBy?.email]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+
+/** Several words narrow the result instead of widening it: all must match. */
+const terms = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boolean))
+
+const found = computed(() => {
+  if (!terms.value.length) return sorted.value
+  return sorted.value.filter((c) => {
+    const text = haystack(c)
+    return terms.value.every(t => text.includes(t))
+  })
+})
+
+// Both counters describe the current view, so they count within the search
+// result - "3 expired" next to a filtered list would otherwise be confusing.
+const expiredCount = computed(() => found.value.filter(isExpired).length)
 const visibleCrts = computed(() =>
-  showExpired.value ? sorted.value : sorted.value.filter(c => !isExpired(c))
+  showExpired.value ? found.value : found.value.filter(c => !isExpired(c))
 )
+
 
 /* --- Paging ------------------------------------------------------------ */
 
@@ -421,6 +479,11 @@ const goTo = (p: number) => {
 // over at the top is less confusing than landing mid-list on a page that now
 // holds different certificates.
 watch(showExpired, () => goTo(1))
+
+// A changed filter or search term changes what the list contains. Starting
+// over at the top is less confusing than landing mid-list on a page that now
+// holds different certificates.
+watch([showExpired, query], () => goTo(1))
 
 /* --- PEM actions -------------------------------------------------------- */
 
