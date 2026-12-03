@@ -69,41 +69,58 @@ export const mockCrt = (name: string, wildcard = false, from = -10, to = 80): Mo
 })
 
 /**
- * Creates the initial mock certificate store.
+ * Optional bulk filler for exercising paging and search.
  *
- * The data mirrors the product mockup: a public CA with one certificate
- * about to expire, an untrusted staging CA, a European CA with a single
- * long-lived certificate and a private CA with a larger mixed inventory.
- * Expired certificates are kept on purpose so the "% valid" indicator
- * shows realistic values instead of a constant 100 %.
+ * Off by default: the curated set below mirrors the product mockup, and its
+ * valid percentages are part of that picture. Start the dev server with
+ * MOCK_BULK=120 to append that many generated certificates to the internal
+ * CA - enough for several pages. Note that this moves the internal CA's
+ * percentage away from the 83 % of the mockup, which is the point of having
+ * it behind a variable.
  */
-const initialCrts = (): Record<string, MockCrt[]> => ({
-  // 4 certificates, 3 currently valid -> 75 %
-  letsencrypt: [
-    mockCrt('example.com', true, -86, 4),            // critical: 4 days left
-    mockCrt('api.example.com', false, -61, 29),      // due: 29 days left
-    mockCrt('app.example.com', false, -10, 80),      // valid
-    mockCrt('legacy.example.com', false, -180, -12)  // expired, still on record
-  ],
-  // 2 certificates, both valid -> 100 %
-  'letsencrypt-staging': [
-    mockCrt('ci.example.com', false, -29, 61),
-    mockCrt('test.example.com', false, -5, 85)
-  ],
-  // 1 certificate, valid -> 100 %
-  telesec: [
-    mockCrt('shop.telekom.example', false, -223, 142)
-  ],
-  // 6 certificates, 5 currently valid -> 83 %
-  internal: [
-    mockCrt('grafana.internal.example', false, -78, 12),  // due
-    mockCrt('vault.internal.example', false, -50, 40),
-    mockCrt('registry.internal.example', false, -20, 70),
-    mockCrt('ci.internal.example', true, -12, 78),
-    mockCrt('wiki.internal.example', false, -3, 87),
-    mockCrt('old.internal.example', false, -200, -30)     // expired
-  ]
-})
+const bulk = Number(process.env.MOCK_BULK) || 0
+const initialCrts = (): Record<string, MockCrt[]> => {
+  // No type annotation here on purpose: the inferred object type keeps
+  // `crts.internal` defined, so the loop below needs no non-null assertion.
+  const crts = {
+    // 4 certificates, 3 currently valid -> 75 %
+    letsencrypt: [
+      mockCrt('example.com', true, -86, 4),            // critical: 4 days left
+      mockCrt('api.example.com', false, -61, 29),      // due: 29 days left
+      mockCrt('app.example.com', false, -10, 80),      // valid
+      mockCrt('legacy.example.com', false, -180, -12)  // expired, still on record
+    ],
+    // 2 certificates, both valid -> 100 %
+    'letsencrypt-staging': [
+      mockCrt('ci.example.com', false, -29, 61),
+      mockCrt('test.example.com', false, -5, 85)
+    ],
+    // 1 certificate, valid -> 100 %
+    telesec: [
+      mockCrt('shop.telekom.example', false, -223, 142)
+    ],
+    // 6 certificates, 5 currently valid -> 83 %
+    internal: [
+      mockCrt('grafana.internal.example', false, -78, 12),  // due
+      mockCrt('vault.internal.example', false, -50, 40),
+      mockCrt('registry.internal.example', false, -20, 70),
+      mockCrt('ci.internal.example', true, -12, 78),
+      mockCrt('wiki.internal.example', false, -3, 87),
+      mockCrt('old.internal.example', false, -200, -30)     // expired
+    ]
+  }
+
+  for (let i = 1; i <= bulk; i++) {
+    // Spread the expiry dates instead of generating identical rows, so the
+    // sort order, the expired filter and the search have something to work on.
+    const daysLeft = ((i * 17) % 140) - 20
+    crts.internal.push(
+      mockCrt(`svc-${String(i).padStart(3, '0')}.internal.example`, false, -30, daysLeft)
+    )
+  }
+
+  return crts
+}
 
 /**
  * One certificate store per demo visitor, selected by the X-Demo-Session

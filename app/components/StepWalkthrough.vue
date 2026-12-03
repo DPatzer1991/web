@@ -169,7 +169,7 @@ const steps = [
   },
   {
     title: 'Validate & issue',
-    short: 'DNS-01 runs automatically',
+    short: 'DNS3L automates certificates in seconds.',
     url: 'dns3l.example.com/claim',
     image: '/screens/step-4-validate.webp',
     does: 'Nothing. DNS3L creates the TXT record, the CA validates it and issues the certificate.',
@@ -184,7 +184,7 @@ const steps = [
     solves: 'No certificates by mail or file share. One stable endpoint, even after renewals.'
   },
   {
-    title: 'Monitor, renew, delete',
+    title: 'Monitor your certificates',
     short: 'Everything in one list',
     url: 'dns3l.example.com/browse/letsencrypt',
     image: '/screens/step-6-manage.webp',

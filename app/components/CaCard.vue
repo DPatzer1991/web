@@ -40,6 +40,13 @@
         <li v-if="ca.enabled === false" class="rounded-full bg-[#FBE3E7] px-2.5 py-0.5 text-[11px] font-bold text-[#C8364B]">
           Disabled
         </li>
+        <li
+          v-if="offline"
+          class="rounded-full bg-[#FDE7EB] px-2.5 py-0.5 text-[11px] font-bold text-[#C8364B]"
+          :title="offline"
+        >
+          Not reachable
+        </li>
       </ul>
     </header>
 
@@ -132,4 +139,8 @@ const percentValid = computed(() =>
 
 /** Difference between both counters: expired, but not yet deleted. */
 const expiredCount = computed(() => Math.max(0, props.ca.totalIssued - props.ca.totalValid))
+
+const { unreachable } = useCaHealth()
+const offline = computed(() => unreachable.value.get(props.ca.id))
+
 </script>

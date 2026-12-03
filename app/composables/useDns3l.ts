@@ -8,6 +8,27 @@
  * share a cache entry, and switching source refetches automatically.
  */
 
+/** One component the daemon reports on: a DNS provider, a CA, the DB, … */
+export interface HealthInfo {
+  id: string
+  healthy: boolean
+  endpoint?: string
+  /** Only filled when something is wrong. */
+  message?: string
+}
+
+export interface ServerStatus {
+  dns: HealthInfo[]
+  ca: HealthInfo[]
+  db: HealthInfo[]
+  auth: HealthInfo[]
+  resolver: HealthInfo[]
+  /** True when the daemon served its cached answer instead of probing again. */
+  cached: boolean
+  /** Age of that cached answer in seconds. */
+  age: number
+}
+
 export interface Ca {
   id: string
   name: string
@@ -148,5 +169,40 @@ export const useCertificates = (ca: string) => {
     () => `dns3l-crt-${src.value}-${ca}`,
     () => api<Crt[]>('/ca/' + ca + '/crt'),
     { default: () => [] as Crt[], deep: true, watch: [src] }
+  ))
+}
+
+/**
+ * Loads the health of the daemon's components.
+ *
+ * Signed-out visitors are not asked at all. They are served by the mock, so
+ * the answer would describe nothing real - and a request that cannot say
+ * anything is a request not worth sending. The guard sits here rather than in
+ * the component so every future caller inherits it.
+ *
+ * The endpoint only exists since October 2026 (dns3l-core#111), so an older
+ * instance answers 404. That case becomes `null` rather than an error: a
+ * status display that quietly stays away is a non-event, a red banner on
+ * every page of an otherwise working installation is not. Every other
+ * failure is passed on, because an unreachable daemon is worth showing.
+ *
+ * The daemon caches its own answer for 30 seconds, and the resolver check
+ * sends real DNS queries - there is nothing to gain from asking more often.
+ */
+export const useServerStatus = () => {
+  const api = useApi()
+  const nuxtApp = useNuxtApp()
+  const src = source()
+
+  return withLoading(useAsyncData(
+    () => `dns3l-status-${src.value}`,
+    () => {
+      if (!nuxtApp.$auth?.loggedIn) return Promise.resolve(null)
+      return api<ServerStatus>('/status').catch((e: { response?: { status?: number } }) => {
+        if (e?.response?.status === 404) return null
+        throw e
+      })
+    },
+    { default: () => null as ServerStatus | null, watch: [src] }
   ))
 }

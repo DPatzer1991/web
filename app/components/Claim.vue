@@ -72,8 +72,17 @@
                 class="size-4 shrink-0 accent-[#2457C5]"
               >
               <CaLogo :id="c.id" :name="c.name" :logo="c.logo" size="sm" />
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate text-[13px] font-bold text-[#12172B]">{{ c.name }}</span>
+                            <span class="flex min-w-0 flex-col">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="truncate text-[13px] font-bold text-[#12172B]">{{ c.name }}</span>
+                  <!-- Marked, not disabled: see the note in the script. -->
+                  <span
+                    v-if="unreachable.has(c.id)"
+                    class="shrink-0 rounded-full bg-[#FDE7EB] px-1.5 py-0.5 text-[9.5px] font-bold text-[#C8364B]"
+                  >
+                    offline
+                  </span>
+                </span>
                 <span class="truncate text-[11px] text-[#4B5063]">{{ subline(c) }}</span>
               </span>
             </label>
@@ -93,6 +102,19 @@
               {{ describeCa(selectedCa).chooseWhen }}
             </p>
           </div>
+
+            <!--
+            The one place where reachability really matters: this is the CA the
+            claim will go to. Without this, a claim against a dead CA waits and
+            then fails with a message nobody can place.
+          -->
+          <p
+            v-if="selectedCa && unreachable.has(selectedCa.id)"
+            class="flex flex-col gap-0.5 rounded-[10px] border border-[#F3C9D2] bg-[#FDF2F4] px-4 py-3 text-[12.5px] leading-snug text-[#C8364B]"
+          >
+            <strong class="font-bold">{{ selectedCa.name }} did not answer on the last check.</strong>
+            <span>{{ unreachable.get(selectedCa.id) }} — a claim may fail. The check can be up to 30 seconds old.</span>
+          </p>
 
           <p v-if="form.errors.ca" class="text-[12.5px] font-bold text-[#C8364B]">
             Please choose a certificate authority.
@@ -366,6 +388,8 @@ const visibleCas = computed(() => {
 })
 
 const selectedCa = computed(() => cas.value.find(c => c.id === form.ca.value))
+
+const { unreachable } = useCaHealth()
 
 /** One line under the CA name: visibility, protocol and the derived tags. */
 const subline = (c: Ca) =>

@@ -23,7 +23,14 @@
       </div>
 
       <!-- Account -->
+            <!-- Account -->
       <div class="flex items-center gap-2">
+        <!--
+          Only for signed-in users, like the navigation itself: a visitor on
+          the landing page has no use for the health of components they are
+          not working with. Hidden below sm so the sticky bar stays one line.
+        -->
+        <ServerStatus v-if="$auth?.loggedIn" class="hidden sm:block" />
         <UDropdownMenu v-if="$auth?.loggedIn" :items="accountItems">
           <button
             type="button"
