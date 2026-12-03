@@ -58,15 +58,6 @@
 
         <!-- Mid: Stack und Version -->
         <div class="flex flex-col items-center gap-1">
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="tech in stack"
-              :key="tech.label"
-              class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold"
-              :class="tech.class"            
-              >{{ tech.label }}</span>
-          </div>
-
           <p v-if="loading" class="text-[13px] text-white">
             Loading…
           </p>

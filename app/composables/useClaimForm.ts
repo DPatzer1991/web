@@ -47,7 +47,10 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
   const zones = computed(() => {
     const all = rootZones.value ?? []
     if (!ca.value) return all
-    return all.filter(z => !z.ca?.length || z.ca.includes(ca.value))
+     const usable = all.filter(z =>
+      !z.ca?.length || z.ca.includes('*') || z.ca.includes(ca.value)
+    )
+    return usable.length ? usable : all
   })
 
   // Drop a suffix the current CA cannot serve; preselect when there is only one.

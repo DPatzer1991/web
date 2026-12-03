@@ -309,7 +309,10 @@ const autodns = ref(false)
 const suffixes = computed(() => {
   const zones = rootZones.value ?? []
   const id = selected.value
-  const usable = zones.filter(z => !id || !z.ca || z.ca.includes(id))
+    // "*" means every configured CA - see useClaimForm.
+  const usable = zones.filter(z =>
+    !id || !z.ca?.length || z.ca.includes('*') || z.ca.includes(id)
+  )
   return (usable.length ? usable : zones).map(z => z.root.replace(/\.$/, ''))
 })
 
