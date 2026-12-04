@@ -61,3 +61,28 @@
 }
 
 
+/* =========================================================
+   Native controls
+   ========================================================= */
+
+/*
+ * Radio buttons, checkboxes, dropdowns and scrollbars are drawn by the
+ * browser, not by us. Without this they follow the operating system, and on a
+ * machine set to dark mode the unselected radios in the CA list come out
+ * near-black on a white card. accent-color only colours the selected state,
+ * so it cannot fix that. The design is a fixed light one, so the page says so.
+ */
+:root {
+  color-scheme: light;
+}
+
+/*
+ * Tailwind 4's reset sets buttons to the arrow cursor, where Tailwind 3 left
+ * the browser default. Set once here rather than as a utility class on every
+ * button: of the buttons in this application only a handful carry their own
+ * cursor-pointer, and each one that is missed looks unclickable.
+ */
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}

@@ -7,6 +7,7 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxt/ui'],
   css: ['~/assets/css/main.css'],
+  colorMode: { preference: 'light', fallback: 'light' },
   vue: {
     compilerOptions: {
       isCustomElement: tag => tag === 'rapi-doc'

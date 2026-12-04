@@ -44,8 +44,7 @@
     <template v-else>
       <!-- Filters the loaded list; the script says why this does not go
            through the API. -->
-      <div class="flex items-center gap-2.5 rounded-[12px] border border-[#ECE7EE] bg-white px-3.5 py-2.5">
-        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[#9A97A6]" />
+      <div class="sticky top-[65px] z-10 flex items-center gap-2.5 rounded-[12px] border border-[#ECE7EE] bg-white px-3.5 py-2.5 shadow-[0_2px_8px_rgba(18,23,43,.06)]">        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[#9A97A6]" />
         <input
           v-model.trim="query"
           type="search"
@@ -90,14 +89,8 @@
                     so crt.sh can show the issued certificate itself. For a private
                     CA such a link would always be a dead end.
                   -->
-                  <a
-                    v-if="caIsPublic"
-                    :href="`https://crt.sh/?CN=${trimDot(c.name)}&match=LIKE`"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="font-mono text-[13.5px] font-bold text-[#12172B] hover:text-[#2457C5] hover:underline"
-                  >{{ trimDot(c.name) }}</a>
-                  <span v-else class="font-mono text-[13.5px] font-bold text-[#12172B]">
+
+                  <span class="font-mono text-[13.5px] font-bold text-[#12172B]">
                     {{ trimDot(c.name) }}
                   </span>
 
@@ -179,7 +172,24 @@
                   >
                     <UIcon name="i-lucide-download" class="size-4" />
                   </button>
-
+                                    <!--
+                    Public certificates are in the Certificate Transparency
+                    logs, so crt.sh can show the issued certificate itself. For
+                    a private CA the link would always be a dead end, so the
+                    button is not drawn at all rather than shown greyed out.
+                  -->
+                  <a
+                    v-if="caIsPublic"
+                    :href="`https://crt.sh/?CN=${trimDot(c.name)}&match=LIKE`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center rounded-[8px] border border-[#DCD8E4] bg-white p-1.5 text-[#4B5063] hover:bg-[#FAFAFD]"
+                    title="Look this certificate up on crt.sh (opens a new tab)"
+                    :aria-label="`Look up ${trimDot(c.name)} on crt.sh`"
+                  >
+                    <UIcon name="i-lucide-external-link" class="size-4" />
+                  </a>
+                  
                   <button
                     type="button"
                     :disabled="!loggedIn"
