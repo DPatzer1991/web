@@ -221,7 +221,21 @@
         </p>
 
         <!-- Only rendered once there is more than one page to turn to. -->
-        <nav v-if="pageCount > 1" class="flex items-center gap-1" aria-label="Pagination">
+        <div class="flex items-center gap-3">
+          <!-- Always offered, also on a single page: it is the way back to a
+               smaller size, and hiding it would strand someone on 100. -->
+          <label class="flex items-center gap-2 text-[13px] text-[#4B5063]">
+            <span>Rows</span>
+            <select
+              v-model.number="perPage"
+              class="h-8 rounded-[8px] border border-[#ECE7EE] bg-white px-2 text-[13px] text-[#12172B] focus:border-[#2457C5] focus:outline-none"
+            >
+              <option v-for="n in perPageOptions" :key="n" :value="n">{{ n }}</option>
+            </select>
+          </label>
+
+          <!-- Only rendered once there is more than one page to turn to. -->
+          <nav v-if="pageCount > 1" class="flex items-center gap-1" aria-label="Pagination">
           <button
             type="button"
             class="flex size-8 items-center justify-center rounded-[8px] border border-[#ECE7EE] bg-white text-[#4B5063] hover:bg-[#FAFAFD] disabled:opacity-40"
@@ -259,6 +273,7 @@
             <UIcon name="i-lucide-chevron-right" class="size-4" />
           </button>
         </nav>
+      </div>
       </div>
     </template>
 
@@ -456,29 +471,26 @@ const visibleCrts = computed(() =>
 /* --- Paging ------------------------------------------------------------ */
 
 /**
- * 20 rows per page, cut from the list that is already sorted and filtered
- * above - so paging never disagrees with what the expired switch shows.
+ * 25 rows per page, cut from the list that is already sorted and filtered
  */
-const { page, pageCount, pageItems, pages, from, to, total, go } =
-  usePagination(visibleCrts, 20)
+const { page, pageCount, pageItems, pages, from, to, total, perPage, go } =
+  usePagination(visibleCrts, 25)
+
+/** The sizes offered in the dropdown. */
+const perPageOptions = [10, 25, 50, 100]
 
 const tableTop = useTemplateRef<HTMLElement>('tableTop')
 
 /**
  * Turning a page scrolls back to the top of the table.
  *
- * With 20 rows the pager sits below the fold, so without this the next page
+ * With 25 rows the pager sits below the fold, so without this the next page
  * would start wherever the previous one ended, its first rows unseen.
  */
 const goTo = (p: number) => {
   go(p)
   tableTop.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-
-// Showing or hiding expired entries changes what the list contains. Starting
-// over at the top is less confusing than landing mid-list on a page that now
-// holds different certificates.
-watch(showExpired, () => goTo(1))
 
 // A changed filter or search term changes what the list contains. Starting
 // over at the top is less confusing than landing mid-list on a page that now
