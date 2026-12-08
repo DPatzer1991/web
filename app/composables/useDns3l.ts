@@ -60,6 +60,7 @@ export interface Crt {
   claimedBy: { name?: string, email?: string }
   validFrom: string
   validTo: string
+  nextRenewal?:string
   valid: boolean
     /**
    * Client-side state.

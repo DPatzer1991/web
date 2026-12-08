@@ -28,8 +28,8 @@
         </span>
       </div>
       <p class="text-[14.5px] text-[#4B5063]">
-        Renewal runs automatically. Certificates below {{ DUE_DAYS }} days are flagged.
-      </p>
+        Renewal runs automatically once most of a certificate's lifetime has
+        passed. The status column shows when that is due, and whether it happened.      </p>
     </header>
 
     <!-- Loading and error states come before the table so it never renders half-empty -->
@@ -69,8 +69,7 @@
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Certificate</th>
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Issued / by</th>
               <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Expires</th>
-              <th class="w-55 px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Remaining</th>
-              <th class="px-5 py-3.5 text-right text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">PEM</th>
+              <th class="w-55 px-5 py-3.5 text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Status</th>              <th class="px-5 py-3.5 text-right text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">PEM</th>
             </tr>
           </thead>
 
@@ -128,17 +127,13 @@
                 <span class="block text-[12px] text-[#4B5063]">{{ formatTime(c.validTo) }}</span>
               </td>
 
-              <!-- Remaining lifetime, as a number and as a share of the full period -->
-              <td class="px-5 py-4 align-top">
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-[14px] font-bold" :class="tone(c).text">
-                    {{ daysLeft(c) }} {{ daysLeft(c) === 1 ? 'day' : 'days' }}
-                  </span>
-                  <span class="text-[12.5px] font-bold" :class="tone(c).text">{{ tone(c).label }}</span>
-                </div>
-                <div class="mt-1.5 h-1.25 w-full overflow-hidden rounded-full bg-[#EDEBF1]">
-                  <div class="h-full rounded-full" :class="tone(c).bar" :style="{ width: remaining(c) }" />
-                </div>
+              <!-- Status, renewal date and lifetime; see CertStatus.vue -->
+              <td class="w-55 px-5 py-4 align-top">
+                <CertStatus
+                  :claimed-on="c.claimedOn"
+                  :valid-to="c.validTo"
+                  :next-renewal="c.nextRenewal"
+                />
               </td>
 
               <!-- PEM actions -->
@@ -360,8 +355,7 @@ import type { Crt } from '~/composables/useDns3l'
  * mock/live decision is made in the $api plugin as everywhere else.
  */
 
-/** Certificates at or below this many days left are flagged as due. */
-const DUE_DAYS = 30
+
 /** Below this they are critical - roughly a long weekend to react. */
 const CRITICAL_DAYS = 7
 
@@ -396,31 +390,6 @@ watch(caList.status, (s) => {
 const DAY = 24 * 60 * 60 * 1000
 const daysLeft = (c: Crt) => Math.max(0, Math.floor((+new Date(c.validTo) - Date.now()) / DAY))
 const isExpired = (c: Crt) => +new Date(c.validTo) <= Date.now()
-
-/** Remaining time as a share of this certificate's own validity period. */
-const remaining = (c: Crt) => {
-  const total = +new Date(c.validTo) - +new Date(c.validFrom)
-  const left = +new Date(c.validTo) - Date.now()
-  if (total <= 0) return '0%'
-  return `${Math.min(100, Math.max(0, (left / total) * 100))}%`
-}
-
-/**
- * Status wording and colour, derived from the remaining days.
- *
- * The backend has no status field: it stores validity dates and lets clients
- * decide what counts as urgent. The thresholds here are a UI decision and
- * intentionally independent of the daemon's own renewal threshold
- * (relativeLifetimeUntilRenew), which is a fraction of the lifetime rather
- * than a fixed number of days.
- */
-function tone(c: Crt) {
-  if (isExpired(c)) return { label: 'Expired', text: 'text-[#4B5063]', bar: 'bg-[#9A97A6]' }
-  const d = daysLeft(c)
-  if (d <= CRITICAL_DAYS) return { label: 'Critical', text: 'text-[#C8364B]', bar: 'bg-[#C8364B]' }
-  if (d <= DUE_DAYS) return { label: 'Renewal due', text: 'text-[#9A5B1E]', bar: 'bg-[#E0922B]' }
-  return { label: 'Valid', text: 'text-[#17663A]', bar: 'bg-[#2B3044]' }
-}
 
 /** Tint the whole row for the cases that need attention. */
 const rowTone = (c: Crt) =>
