@@ -202,15 +202,9 @@ const base = computed(() => String(useRuntimeConfig().public.apiURL || '/api/v1'
 const ca = computed(() => props.caId || '<ca>')
 const name = computed(() => props.name || 'bar.foo.company.tld')
 
+// The CLI comes first and is therefore the default tab: it is the shorter
+// command and the one most people reach for. curl stays one click away.
 const step1 = computed(() => [
-  {
-    label: 'curl',
-    code: `# claim via API (alternative to the form)
-curl -s -X POST ${base.value}/ca/${ca.value}/crt \\
-  -H "Authorization: Bearer $TOKEN" \\
-  -H "Content-Type: application/json" \\
-  -d '{"name":"${name.value}","wildcard":false}'`
-  },
   {
     label: 'CLI',
     code: `# claim via dns3lcli
@@ -219,18 +213,18 @@ dns3lcli crt claim ${ca.value} ${name.value}
 # with SANs, a wildcard or an AutoDNS A record:
 dns3lcli crt claim ${ca.value} ${name.value} \\
   --san api.${name.value} --wildcard --autodns-ipv4 10.0.0.1`
+  },
+  {
+    label: 'curl',
+    code: `# claim via API (alternative to the form)
+curl -s -X POST ${base.value}/ca/${ca.value}/crt \\
+  -H "Authorization: Bearer $TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"${name.value}","wildcard":false}'`
   }
 ])
 
 const step2 = computed(() => [
-  {
-    label: 'curl',
-    code: `curl -s -H "Authorization: Bearer $TOKEN" \\
-  ${base.value}/ca/${ca.value}/crt/${name.value}/pem/fullchain > fullchain.pem
-
-curl -s -H "Authorization: Bearer $TOKEN" \\
-  ${base.value}/ca/${ca.value}/crt/${name.value}/pem/key > key.pem`
-  },
   {
     label: 'CLI',
     code: `dns3lcli crt pem ${ca.value} ${name.value} -r fullchain -o fullchain.pem
@@ -238,6 +232,14 @@ dns3lcli crt pem ${ca.value} ${name.value} -r key -o key.pem
 
 # or write every PEM resource into one directory:
 dns3lcli crt pem ${ca.value} ${name.value} --output-dir ./certs`
+  },
+  {
+    label: 'curl',
+    code: `curl -s -H "Authorization: Bearer $TOKEN" \\
+  ${base.value}/ca/${ca.value}/crt/${name.value}/pem/fullchain > fullchain.pem
+
+curl -s -H "Authorization: Bearer $TOKEN" \\
+  ${base.value}/ca/${ca.value}/crt/${name.value}/pem/key > key.pem`
   }
 ])
 

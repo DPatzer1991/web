@@ -1,6 +1,5 @@
 <template>
-  <div class="flex h-full py-0.5">
-    <p v-if="error" class="m-8 text-error">
+  <div class="flex h-[calc(100dvh-65px)] overflow-hidden py-0.5">    <p v-if="error" class="m-8 text-error">
       API-Viewer couldn't be loaded: {{ error }}
     </p>
     <rapi-doc
