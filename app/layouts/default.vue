@@ -10,5 +10,7 @@
       <slot />
     </main>
     <Footer />
+    <ClaimProgress />
   </div>
 </template>
+

@@ -34,6 +34,7 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
 
   const loading = ref(false)
   const errorText = ref('')
+  const progress = useClaimProgress()
 
   /* --- Root zones ------------------------------------------------------ */
 
@@ -93,6 +94,12 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
    * an incomplete form cannot be sent at all.
    */
   const hint = computed(() => {
+    // One claim per name at a time. The daemon would happily run the second
+    // one too, which means the same name through the certificate authority
+    // twice and half of its weekly quota for that name gone.
+    if (progress.pendingName.value && progress.pendingName.value === name.value) {
+      return 'A request for this name is already running - choose another name, or wait for it below'
+    }
     if (!ca.value) return 'Choose a certificate authority'
     if (!prefix.value) return 'Enter an FQDN prefix'
     if (!HOSTNAME.test(prefix.value)) return 'The FQDN prefix contains invalid characters'
@@ -150,6 +157,8 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
     if (!validate()) return null
     loading.value = true
     errorText.value = ''
+    progress.start(ca.value, name.value)
+
     try {
       await $api(`/ca/${ca.value}/crt`, {
         method: 'POST',
@@ -160,9 +169,16 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
           ...(autodns.value ? { autodns: { ipv4: ip.value } } : {})
         }
       })
+      progress.clear()
       return name.value
     } catch (e) {
-      errorText.value = apiErrorText(e)
+      // A gateway timeout is not a refusal. The daemon sets no HTTP timeouts
+      // (service/service.go) and carries on, so the certificate is usually
+      // issued anyway - calling this "rejected" is what makes users claim
+      // a second time.
+      const status = (e as { status?: number })?.status ?? 0
+      if ([408, 502, 503, 504, 524].includes(status)) progress.detach()
+      else progress.refuse(apiErrorText(e))
       return null
     } finally {
       loading.value = false
