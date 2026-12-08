@@ -1,27 +1,38 @@
 <template>
   <!--
-    Nothing at all while loading, for signed-out visitors, on an older daemon
-    without the endpoint, or when the instance reports no components. A
-    placeholder saying "unknown" would only raise a question it cannot answer.
+    Always present, in every state. The pill is the control that fetches the
+    status, so hiding it until data exists would leave no way to ask for any.
   -->
   <UPopover
-    v-if="groups.length"
+    v-model:open="open"
     :content="{ align: 'end', sideOffset: 8 }"
     :ui="{ content: 'rounded-[16px] bg-white ring-1 ring-[#ECE7EE] shadow-[0_24px_48px_-24px_rgba(18,23,43,0.35)]' }"
   >
+
+       <!--
+      Spacing via margins on the children, not a flex gap: the gap was not
+      reaching the icon, and a margin cannot be lost. The icon sits in its own
+      tinted disc, which carries the state colour far better than a thin
+      stroke on white and gives the label room to breathe.
+    -->
     <button
       type="button"
-      class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors"
-      :class="issues
-        ? 'border-[#F3C9D2] bg-[#FDF2F4] text-[#C8364B] hover:bg-[#FBE7EB]'
-        : 'border-[#CDE8D9] bg-[#E4F3EA] text-[#1E7A44] hover:bg-[#D8EDE2]'"
-      :aria-label="`System health: ${healthyGroups} of ${groups.length} services active`"
+      class="flex w-max items-center whitespace-nowrap rounded-full border py-[5px] pl-[5px] pr-3 text-[13px] leading-none font-bold transition-colors"      :class="pillTone"
+      :aria-label="!status
+        ? 'Check system health'
+        : issues
+          ? `System health: ${issues} of ${groups.length} services inactive`
+          : `System health: all ${groups.length} services active`"
     >
-      <span class="size-2 shrink-0 rounded-full" :class="issues ? 'bg-[#C8364B]' : 'bg-[#1E7A44]'" />
-      <span>{{ healthyGroups }}/{{ groups.length }} healthy</span>
-      <UIcon name="i-lucide-chevron-down" class="size-3.5 opacity-70" />
+      <span
+        class="mr-2.5 flex size-5.5 shrink-0 items-center justify-center rounded-full"
+        :class="discTone"
+      >
+        <UIcon name="i-lucide-activity" class="size-3.25" :class="iconTone" />
+      </span>
+      <span>{{ pillLabel }}</span>
+      <UIcon name="i-lucide-chevron-down" class="ml-2 size-3.5 shrink-0 opacity-45" />
     </button>
-
     <template #content>
       <div class="w-88 max-w-[92vw] p-4">
 
@@ -29,18 +40,19 @@
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <h2 class="text-[15px] font-extrabold text-[#12172B]">System health</h2>
-            <p class="mt-0.5 text-[11.5px] text-[#9A97A6]">
+            <p v-if="status" class="mt-0.5 text-[11.5px] text-[#9A97A6]">
               <template v-if="checkedAt">Last check {{ checkedAt }} · </template>
               cached up to 30 s
             </p>
             <!-- Demo and development are served by the mock. Saying so keeps
                  a green badge from reading as a statement about a real
                  installation. -->
-            <p v-if="isExample" class="mt-1 text-[11.5px] font-bold text-[#9A5B1E]">
+            <p v-if="status && isExample" class="mt-1 text-[11.5px] font-bold text-[#9A5B1E]">
               Example data, not a real installation.
             </p>
           </div>
           <span
+            v-if="status"
             class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
             :class="issues ? 'bg-[#FDF2F4] text-[#C8364B]' : 'bg-[#E4F3EA] text-[#1E7A44]'"
           >
@@ -48,10 +60,18 @@
           </span>
         </div>
 
+        <!-- Before the first answer. Opening this panel has just asked for
+             one, so this is normally visible for a moment only. -->
+        <p v-if="!groups.length" class="mt-3 text-[12.5px] text-[#4B5063]">
+          <template v-if="checking">Checking the services…</template>
+          <template v-else-if="status">This installation reports no components.</template>
+          <template v-else>Nothing checked yet. Use Refresh to ask the daemon.</template>
+        </p>
+
         <!-- One row per service group, not per endpoint: five lines answer the
              question faster than fifteen, and the detail only matters where
              something failed. -->
-        <ul class="mt-3.5 flex list-none flex-col gap-0.5 p-0">
+        <ul v-else class="mt-3.5 flex list-none flex-col gap-0.5 p-0">
           <li
             v-for="g in groups"
             :key="g.label"
@@ -92,9 +112,11 @@
         <!-- Footer: the consequence, and a way to ask again -->
         <div class="mt-3 flex items-center justify-between gap-3 border-t border-[#F0EEF4] pt-3">
           <p class="text-[11.5px] text-[#9A97A6]">
-            {{ issues
-              ? 'Claims may fail while a service is inactive.'
-              : 'All services responded on the last check.' }}
+            {{ !status
+              ? 'The status is only fetched when you ask for it.'
+              : issues
+                ? 'Claims may fail while a service is inactive.'
+                : 'All services responded on the last check.' }}
           </p>
           <button
             type="button"
@@ -155,6 +177,37 @@ const groups = computed(() => {
 
 const healthyGroups = computed(() => groups.value.filter(g => !g.failing.length).length)
 const issues = computed(() => groups.value.length - healthyGroups.value)
+/**
+ * What the pill says.
+ *
+ * The count of healthy groups while everything answered, the count of
+ * failures when something did not - the number that needs attention is the
+ * one worth putting in the header.
+ */
+const pillLabel = computed(() => {
+  if (!status.value) return 'System status'
+  return issues.value
+    ? `${issues.value} ${issues.value === 1 ? 'issue' : 'issues'}`
+    : `${healthyGroups.value}/${groups.value.length} healthy`
+})
+
+/* --- Appearance --------------------------------------------------------- */
+
+const pillTone = computed(() =>
+  !status.value
+    ? 'border-[#DCD8E4] bg-white text-[#4B5063] hover:bg-[#FAFAFD]'
+    : issues.value
+      ? 'border-[#F3C9D2] bg-[#FDF2F4] text-[#C8364B] hover:bg-[#FBE7EB]'
+      : 'border-[#CDE8D9] bg-white text-[#17663A] hover:bg-[#F6FBF8]'
+)
+
+const discTone = computed(() =>
+  !status.value ? 'bg-[#F1F0F5]' : issues.value ? 'bg-[#FDE7EB]' : 'bg-[#DDF4E6]'
+)
+
+const iconTone = computed(() =>
+  !status.value ? 'text-[#8A90A6]' : issues.value ? 'text-[#C8364B]' : 'text-[#17864A]'
+)
 
 /* --- Freshness ---------------------------------------------------------- */
 
@@ -178,28 +231,23 @@ const checkedAt = computed(() => {
   return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 })
 
-/* --- Polling ------------------------------------------------------------ */
+/* --- Fetching ----------------------------------------------------------- */
 
 /**
- * Re-asks once a minute while the tab is visible.
+ * Asked for, never pushed.
  *
- * The daemon caches its own answer for 30 seconds, so a shorter interval
- * would mostly fetch the same bytes back. Polling pauses when the tab is
- * hidden - a window left open overnight should not keep a resolver check
- * running - and asks again the moment the user returns.
+ * Nothing is fetched on page load; opening the panel is what asks, and
+ * Refresh asks again. A health check reaches DNS providers, the database and
+ * the auth endpoint, so every open browser window polling in the background
+ * would keep that running for an answer nobody is reading.
  */
 const checking = ref(false)
-let timer: ReturnType<typeof setInterval> | undefined
-
-const poll = async () => {
-  if (document.visibilityState !== 'visible') return
-  await refresh()
-}
+const open = ref(false)
 
 /**
- * Manual re-fetch. Named "Refresh" and not "Ping", because it cannot force a
- * probe: the daemon answers from its own cache for up to 30 seconds, and the
- * API has no parameter to bypass that.
+ * Named "Refresh" and not "Ping", because it cannot force a probe: the daemon
+ * answers from its own cache for up to 30 seconds, and the API has no
+ * parameter to bypass that.
  */
 const checkNow = async () => {
   checking.value = true
@@ -210,13 +258,7 @@ const checkNow = async () => {
   }
 }
 
-onMounted(() => {
-  timer = setInterval(poll, 60_000)
-  document.addEventListener('visibilitychange', poll)
-})
-
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer)
-  document.removeEventListener('visibilitychange', poll)
+watch(open, (isOpen) => {
+  if (isOpen) checkNow()
 })
 </script>

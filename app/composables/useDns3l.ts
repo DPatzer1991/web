@@ -192,18 +192,19 @@ export const useCertificates = (ca: string) => {
  */
 export const useServerStatus = () => {
   const api = useApi()
-  const nuxtApp = useNuxtApp()
   const src = source()
 
   return withLoading(useAsyncData(
     () => `dns3l-status-${src.value}`,
-    () => {
-      if (!nuxtApp.$auth?.loggedIn) return Promise.resolve(null)
-      return api<ServerStatus>('/status').catch((e: { response?: { status?: number } }) => {
+        () =>
+      // No sign-in check: /status is unauthenticated on the daemon, and a
+      // signed-out visitor is served by the mock anyway, like everywhere else
+      // in this application. A 404 means an older daemon without the
+      // endpoint, which is not an error - the indicator simply stays hidden.
+      api<ServerStatus>('/status').catch((e: { response?: { status?: number } }) => {
         if (e?.response?.status === 404) return null
         throw e
-      })
-    },
-    { default: () => null as ServerStatus | null, watch: [src] }
+      }),
+        { default: () => null as ServerStatus | null, watch: [src], immediate: false }
   ))
 }

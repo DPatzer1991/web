@@ -30,7 +30,7 @@
           the landing page has no use for the health of components they are
           not working with. Hidden below sm so the sticky bar stays one line.
         -->
-        <ServerStatus v-if="$auth?.loggedIn" class="hidden sm:block" />
+         <ServerStatus class="hidden shrink-0 sm:flex" />
         <UDropdownMenu v-if="$auth?.loggedIn" :items="accountItems">
           <button
             type="button"
