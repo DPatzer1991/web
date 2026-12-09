@@ -98,7 +98,7 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 409)
     return { code: 409, message: 'Certificate already exists' }
   }
-  await new Promise(r => setTimeout(r, 1500)) // Wartezeit wie bei echter CA
+  await new Promise(r => setTimeout(r, 15000)) // Wartezeit wie bei echter CA
   const crt = mockCrt(body.name, !!body.wildcard, 0, 90)
   list.push(crt)
 

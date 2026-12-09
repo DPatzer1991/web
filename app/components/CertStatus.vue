@@ -30,13 +30,10 @@
     </div>
 
     <!-- Claim date, renewal date under its marker, expiry date -->
-    <div class="relative mt-1 h-3.5 text-[10.5px] leading-none text-[#9A97A6]">
-      <span class="absolute left-0 top-0">{{ short(claimedOn) }}</span>
-      <span
-        class="absolute top-0 -translate-x-1/2 font-bold text-[#6B7085]"
-        :style="{ left: `${labelPct}%` }"
-      >↻{{ short(renewalIso) }}</span>
-      <span class="absolute right-0 top-0">{{ short(validTo) }}</span>
+    <div class="mt-1 flex items-center justify-between gap-2 text-[10.5px] leading-none text-[#9A97A6]">
+      <span>{{ short(claimedOn) }}</span>
+      <span class="font-bold text-[#6B7085]">↻{{ short(renewalIso) }}</span>
+      <span>{{ short(validTo) }}</span>
     </div>
   </div>
 </template>
@@ -85,7 +82,6 @@ const pct = (at: number) =>
 const nowPct = computed(() => pct(now))
 const renewalPct = computed(() => pct(renewal.value))
 /** Kept off the edges so it cannot sit on top of the two dates beside it. */
-const labelPct = computed(() => Math.min(85, Math.max(15, renewalPct.value)))
 
 const until = (at: number) => Math.ceil((at - now) / DAY)
 const since = (at: number) => Math.floor((now - at) / DAY)

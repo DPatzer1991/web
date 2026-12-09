@@ -10,12 +10,10 @@
           <h3 class="truncate text-[17px] font-extrabold tracking-[-0.01em] text-[#12172B]">
             {{ ca.name }}
           </h3>
-          <!--
-            The only CA-specific prose available: the `description` field from
-            the operator's config.yaml. Rendering it keeps the card useful in
-            installations this build has never seen.
-          -->
-          <p v-if="ca.desc" class="text-[13px] leading-snug text-[#4B5063]">
+          <p
+            class="line-clamp-2 min-h-[2.75em] text-[13px] leading-snug text-[#4B5063]"
+            :title="ca.desc"
+          >
             {{ ca.desc }}
           </p>
         </div>
@@ -50,31 +48,28 @@
       </ul>
     </header>
 
-    <!-- Inventory, from the counters contained in the same /ca response -->
-    <div class="mx-5 mt-4 flex flex-col gap-2.5 rounded-[12px] border border-[#ECE7EE] px-4 py-3.5">
-      <div class="flex items-baseline justify-between gap-3">
-        <span class="text-[11px] font-bold uppercase tracking-wide text-[#4B5063]">Certificates</span>
-        <span v-if="ca.totalIssued > 0" class="text-[12px] font-bold text-[#2457C5]">
-          {{ percentValid }}% valid
-        </span>
-      </div>
+        <!--
+      One line, on every card, in the same place. Reporting only the
+      exceptions left the untroubled cards with a hole where the warning
+      sometimes sits, and that made them look unfinished rather than calm.
+      A line that is always there keeps the grid even.
 
-      <p v-if="ca.totalIssued === 0" class="text-[14px] text-[#4B5063]">
-        No certificates issued yet.
-      </p>
-
-      <template v-else>
-        <p class="text-[14px] text-[#2B3044]">
-          <strong class="font-bold text-[#12172B]">{{ ca.totalValid }}</strong>
-          of {{ ca.totalIssued }} currently valid
-        </p>
-        <div class="h-1.25 w-full overflow-hidden rounded-full bg-[#EDEBF1]">
-          <div class="h-full rounded-full bg-[#2B3044]" :style="{ width: percentValid + '%' }" />
-        </div>
-        <p v-if="expiredCount > 0" class="text-[12.5px] text-[#9A5B1E]">
-          {{ expiredCount }} expired {{ expiredCount === 1 ? 'certificate' : 'certificates' }} still on record
-        </p>
-      </template>
+      Grey when there is nothing to report, never green: a card that
+      announces "all good" in colour stops being read, and then the one card
+      with a real problem goes unread with it.
+    -->
+    <div
+      class="mx-5 mt-4 flex items-center gap-2 border-t border-[#F0EEF4] pt-3 text-[12.5px]"
+      :class="expiredCount > 0 ? 'font-bold text-[#C8364B]' : 'text-[#9A97A6]'"
+    >
+      <UIcon
+        :name="expiredCount > 0 ? 'i-lucide-triangle-alert' : 'i-lucide-check'"
+        class="size-3.75 shrink-0"
+      />
+      <span v-if="expiredCount > 0">
+        {{ expiredCount }} {{ expiredCount === 1 ? 'certificate' : 'certificates' }} expired
+      </span>
+      <span v-else>Nothing expired</span>
     </div>
 
     <!-- Link to the CA's root certificates, when the operator configured one -->
@@ -87,7 +82,6 @@
     >
       Root certificates ↗
     </a>
-
     <div class="mt-auto p-5">
       <UButton
         :to="`/browse/${ca.id}`"
@@ -121,21 +115,23 @@ import type { Ca } from '~/composables/useDns3l'
  * has a few thousand certificates. The per-CA certificate list lives on the
  * detail page, where loading it fully is the point.
  *
- * What the counters mean
+  * What the counters mean
  * ----------------------
  * `totalIssued` counts all rows stored for this CA; `totalValid` counts those
  * whose validity window contains the current time (ca/state/dbstate.go). The
- * percentage is therefore not a health or availability indicator: a CA with a
- * single expired certificate reads 0 % while working perfectly. It is shown
- * next to the inventory, where that reading is the natural one.
+ * difference between them is the only thing worth reporting here: expired
+ * certificates still on record.
+ *
+ * A percentage built from these two was actively misleading - a CA with one
+ * expired entry read 0 % while working perfectly.
+ *
+ * A renewal that failed while the certificate is still valid cannot be seen
+ * from these numbers at all: such an entry counts as valid right up to the
+ * day it expires. That needs a
  */
 const props = defineProps<{ ca: Ca }>()
 
 const isPrivate = computed(() => props.ca.type === 'private')
-
-const percentValid = computed(() =>
-  props.ca.totalIssued > 0 ? Math.round((props.ca.totalValid / props.ca.totalIssued) * 100) : 0
-)
 
 /** Difference between both counters: expired, but not yet deleted. */
 const expiredCount = computed(() => Math.max(0, props.ca.totalIssued - props.ca.totalValid))

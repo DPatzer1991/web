@@ -114,7 +114,12 @@ export const useCaList = () => {
   const src = source()
   return withLoading(useAsyncData(
     () => `dns3l-ca-${src.value}`,
-    () => api<Ca[]>('/ca'),
+        async () => {
+      const list = await api<Ca[]>('/ca')
+      return [...list].sort((a, b) =>
+        (a.name || a.id).localeCompare(b.name || b.id, undefined, { sensitivity: 'base' })
+      )
+    },
     { default: () => [] as Ca[], watch: [src] }
   ))
 }
