@@ -44,7 +44,8 @@
     <template v-else>
       <!-- Filters the loaded list; the script says why this does not go
            through the API. -->
-      <div class="sticky top-[65px] z-10 flex items-center gap-2.5 rounded-[12px] border border-[#ECE7EE] bg-white px-3.5 py-2.5 shadow-[0_2px_8px_rgba(18,23,43,.06)]">        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[#9A97A6]" />
+      <div class="sticky top-[65px] z-10 flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#ECE7EE] bg-white px-3.5 py-2.5 shadow-[0_2px_8px_rgba(18,23,43,.06)]">
+        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[#9A97A6]" />
         <input
           v-model.trim="query"
           type="search"
@@ -60,6 +61,27 @@
         >
           Clear
         </button>
+                <!--
+          One chip per state, each carrying its count. The counts follow the
+          search, so the row describes the list actually on screen.
+        -->
+        <div class="flex shrink-0 flex-wrap gap-1 rounded-[10px] bg-[#F3F2F7] p-1">
+          <button
+            v-for="s in STATES"
+            :key="s"
+            type="button"
+            class="flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12.5px] font-bold transition-colors"
+            :class="chip === s
+              ? 'bg-white text-[#12172B] shadow-[0_6px_14px_-10px_rgba(18,23,43,0.7)]'
+              : 'text-[#4B5063] hover:text-[#12172B]'"
+            :aria-pressed="chip === s"
+            @click="chip = s"
+          >
+            <span class="size-1.5 shrink-0 rounded-full" :class="chipDot[s]" />
+            {{ chipLabel[s] }}
+            <span class="font-normal text-[#9A97A6]">{{ counts[s] }}</span>
+          </button>
+        </div>
       </div>
 
       <div ref="tableTop" class="overflow-x-auto rounded-[18px] border border-[#ECE7EE] bg-white">
@@ -217,12 +239,6 @@
             <template v-if="query">matching “{{ query }}”</template>
           </template>
           <template v-else>No certificates to show</template>
-          <template v-if="expiredCount > 0">
-            – {{ expiredCount }} expired
-            <button type="button" class="font-bold text-[#2457C5] underline" @click="showExpired = !showExpired">
-              {{ showExpired ? 'hide' : 'show' }}
-            </button>
-          </template>
         </p>
 
         <!-- Only rendered once there is more than one page to turn to. -->
@@ -398,12 +414,27 @@ const rowTone = (c: Crt) =>
 /* --- Listing ----------------------------------------------------------- */
 
 /**
- * Expired certificates stay in the backend until someone deletes them, so
- * they would otherwise clutter the list. They are hidden by default and one
- * click away, never silently dropped.
+ * Which group the chips are showing.
+ *
+ * Replaces the old show/hide switch for expired entries: that was the same
+ * question asked for one state only, and the chip row answers it for all
+ * four without a second control.
  */
-const showExpired = ref(false)
+const STATES = ['all', 'valid', 'due', 'overdue', 'expired'] as const
+type Chip = typeof STATES[number]
 
+const chipLabel: Record<Chip, string> = {
+  all: 'All', valid: 'Valid', due: 'Renewal due', overdue: 'Overdue', expired: 'Expired'
+}
+const chipDot: Record<Chip, string> = {
+  all: 'bg-[#C9CDD9]',
+  valid: 'bg-[#2B3044]',
+  due: 'bg-[#2457C5]',
+  overdue: 'bg-[#D97706]',
+  expired: 'bg-[#C8364B]'
+}
+
+const chip = ref<Chip>('all')
 const sorted = computed(() =>
   [...crts.value].sort((a, b) => +new Date(a.validTo) - +new Date(b.validTo))
 )
@@ -439,13 +470,20 @@ const found = computed(() => {
   })
 })
 
-// Both counters describe the current view, so they count within the search
-// result - "3 expired" next to a filtered list would otherwise be confusing.
-const expiredCount = computed(() => found.value.filter(isExpired).length)
-const visibleCrts = computed(() =>
-  showExpired.value ? found.value : found.value.filter(c => !isExpired(c))
-)
+/**
+ * Counted within the search result, not across everything: a chip reading
+ * "3 expired" above a filtered list would be describing a list nobody is
+ * looking at.
+ */
+const counts = computed(() => {
+  const n: Record<Chip, number> = { all: found.value.length, valid: 0, due: 0, overdue: 0, expired: 0 }
+  for (const c of found.value) n[certState(c)]++
+  return n
+})
 
+const visibleCrts = computed(() =>
+  chip.value === 'all' ? found.value : found.value.filter(c => certState(c) === chip.value)
+)
 
 /* --- Paging ------------------------------------------------------------ */
 
@@ -471,10 +509,11 @@ const goTo = (p: number) => {
   tableTop.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// A changed filter or search term changes what the list contains. Starting
-// over at the top is less confusing than landing mid-list on a page that now
-// holds different certificates.
-watch([showExpired, query], () => goTo(1))
+// A changed chip or search term changes what the list contains. Starting over
+// at the top is less confusing than landing mid-list on a page that now holds
+// different certificates. `go`, not `goTo`: scrolling belongs to turning a
+// page, not to typing.
+watch([chip, query], () => go(1))
 
 /* --- PEM actions -------------------------------------------------------- */
 

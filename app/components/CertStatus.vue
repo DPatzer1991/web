@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Crt } from '~/composables/useDns3l'
 /**
  * The status cell of the certificate table.
  *
@@ -57,8 +58,6 @@ const props = defineProps<{
 }>()
 
 const DAY = 86_400_000
-/** Matches the daemon's default, used only when nextRenewal is missing. */
-const RENEW_AT = 0.7
 
 const ms = (iso?: string) => (iso ? new Date(iso).getTime() : Number.NaN)
 const now = Date.now()
@@ -66,12 +65,8 @@ const now = Date.now()
 const start = computed(() => ms(props.claimedOn))
 const end = computed(() => ms(props.validTo))
 
-/** Falls back to the daemon's own formula so the cell is never blank. */
-const renewal = computed(() => {
-  const given = ms(props.nextRenewal)
-  if (!Number.isNaN(given)) return given
-  return start.value + (end.value - start.value) * RENEW_AT
-})
+/** Shared with the filter chips, so both read the same rule. */
+const renewal = computed(() => renewalTime(props as unknown as Crt))
 
 const renewalIso = computed(() => new Date(renewal.value).toISOString())
 
@@ -87,18 +82,7 @@ const until = (at: number) => Math.ceil((at - now) / DAY)
 const since = (at: number) => Math.floor((now - at) / DAY)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-type State = 'expired' | 'overdue' | 'due' | 'valid'
-
-/**
- * Order matters: expiry outranks everything, and a renewal date within the
- * next day is tonight's job rather than a problem.
- */
-const state = computed<State>(() => {
-  if (end.value <= now) return 'expired'
-  if (since(renewal.value) >= 1) return 'overdue'
-  if (renewal.value <= now + DAY) return 'due'
-  return 'valid'
-})
+const state = computed(() => certState(props as unknown as Crt, now))
 
 const label = computed(() => ({
   expired: 'Expired',
