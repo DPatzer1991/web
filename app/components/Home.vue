@@ -1,15 +1,26 @@
 <template>
   <div>
-    <HeroSection />
-    <MtlsExplainer />
-    <WhyNow />
-    <ProblemSolution />
-    <StepWalkthrough />
-    <UseCaseGrid />
-    <GetStartedSection />
+    <component
+      :is="s.component"
+      v-for="s in sections"
+      :key="s.key"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-// Dirigent der Startseite: nur Abschnitte, keine eigene Logik.
+/**
+ * Conductor of the start page: sections only, no logic of its own.
+ *
+ * Which sections exist, in which order and for which audience is decided in
+ * app/config/homeSections.ts - this file just renders what is left after
+ * filtering by the chosen path.
+ */
+import { homeSections } from '~/config/homeSections'
+
+const { path } = useHomePath()
+
+const sections = computed(() => homeSections.filter(
+  s => s.enabled !== false && (s.path === 'all' || s.path === path.value)
+))
 </script>
