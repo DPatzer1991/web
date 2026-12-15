@@ -14,8 +14,13 @@ import type { MaybeRefOrGetter } from 'vue'
  *
  * @param initialCa CA id to start from. Pass a ref or getter when the caller
  *                  knows the CA; leave it out when the user picks one.
+ * @param options.sanNames Ready-made SAN list, as full names. Only the v2 form
+ *                  passes this: it edits SANs as chips that may sit on several
+ *                  delegated zones at once, which a single comma-separated
+ *                  field cannot express. Left out, the `san` string is parsed
+ *                  and suffixed exactly as before - v1 is untouched
  */
-export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
+export function useClaimForm(initialCa?: MaybeRefOrGetter<string>, options?: { sanNames?: MaybeRefOrGetter<string[]> }) {
   const { $api } = useNuxtApp()
   const { data: rootZones, loading: zonesLoading } = useRootZones()
 
@@ -83,7 +88,7 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
   const IPV4 = /^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$/
 
   const sanParts = computed(() => (san.value ? san.value.split(/\s*,\s*/).filter(Boolean) : []))
-
+  const sanGiven = computed(() => toValue(options?.sanNames) !== undefined)
   const errors = reactive({ ca: false, rtz: false, prefix: false, san: false, ip: false })
 
   /**
@@ -104,7 +109,7 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
     if (!prefix.value) return 'Enter an FQDN prefix'
     if (!HOSTNAME.test(prefix.value)) return 'The FQDN prefix contains invalid characters'
     if (!rtz.value) return 'Choose a domain suffix'
-    if (sanParts.value.some(s => !SAN_NAME.test(s))) return 'One of the SANs is not a valid name'
+    if (!sanGiven.value && sanParts.value.some(s => !SAN_NAME.test(s))) return 'One of the SANs is not a valid name'
     if (autodns.value && !IPV4.test(ip.value)) return 'Enter the IPv4 address for the A record'
     return null
   })
@@ -114,7 +119,7 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
     errors.ca = !ca.value
     errors.prefix = !prefix.value || !HOSTNAME.test(prefix.value)
     errors.rtz = !rtz.value
-    errors.san = sanParts.value.some(s => !SAN_NAME.test(s))
+    errors.san = !sanGiven.value && sanParts.value.some(s => !SAN_NAME.test(s))
     errors.ip = autodns.value && !IPV4.test(ip.value)
     return !Object.values(errors).some(Boolean)
   }
@@ -131,10 +136,12 @@ export function useClaimForm(initialCa?: MaybeRefOrGetter<string>) {
   /** The common name as it will appear in the certificate. */
   const fqdn = computed(() => (name.value ? `${wildcard.value ? '*.' : ''}${name.value}` : ''))
 
-  /** SAN prefixes expanded with the selected suffix, exactly as on submit. */
-  const sanList = computed(() =>
-    rtz.value ? sanParts.value.map(s => `${s}.${trimDot(rtz.value)}`) : sanParts.value
-  )
+   /** SAN prefixes expanded with the selected suffix, exactly as on submit. */
+  const sanList = computed(() => {
+    const given = toValue(options?.sanNames)
+    if (given) return given
+    return rtz.value ? sanParts.value.map(s => `${s}.${trimDot(rtz.value)}`) : sanParts.value
+  })
 
   /** The endpoint an application polls for the renewed full chain. */
   const endpoint = computed(() =>
