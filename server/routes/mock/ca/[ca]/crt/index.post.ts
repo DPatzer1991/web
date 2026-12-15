@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
   requireToken(event)
   const crts = crtsFor(event)
   const ca = getRouterParam(event, 'ca')!
-  const body = await readBody<{ name?: string, wildcard?: boolean }>(event)
+   const body = await readBody<{ name?: string, wildcard?: boolean, san?: string[] }>(event)
   if (!body?.name) {
     throw createError({ statusCode: 400, statusMessage: 'Bad Request', data: { message: 'name missing' } })
   }
@@ -98,8 +98,10 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 409)
     return { code: 409, message: 'Certificate already exists' }
   }
-  await new Promise(r => setTimeout(r, 1900)) // Wartezeit wie bei echter CA
-  const crt = mockCrt(body.name, !!body.wildcard, 0, 90)
+  await new Promise(r => setTimeout(r, 15000)) // Wartezeit wie bei echter CA
+  // The alternative names are kept, so the details dialog can show what was
+  // actually claimed - the real API drops them at its boundary today.
+  const crt = mockCrt(body.name, !!body.wildcard, 0, 90, body.san ?? [])
   list.push(crt)
 
   /*

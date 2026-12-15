@@ -63,6 +63,25 @@ export interface Crt {
   nextRenewal?:string
   valid: boolean
     /**
+   * Subject alternative names.
+   *
+   * Optional because the API does not send them today: CertInfo carries the
+   * common name and the wildcard flag, but not the list of names the
+   * certificate covers, even though the database behind it holds them. Until
+   * the daemon fills this in, the certificate details dialog reads the names
+   * out of the PEM instead. Nothing needs changing here when it does.
+   */
+  san?: string[]
+  /**
+   * Further fields of CertInfo the list never needed, and the details dialog
+   * does. Optional because an older daemon may leave them out; without them
+   * declared here the index signature below types them `unknown`.
+   */
+  subjectCN?: string
+  issuerCN?: string
+  lastAccess?: string
+  accessCount?: number
+    /**
    * Client-side state.
    * These properties are added by the frontend and are not part
    * of the certificate response returned by the backend.

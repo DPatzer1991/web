@@ -23,6 +23,7 @@ export interface MockCrt {
   validFrom: string
   validTo: string
   valid: boolean
+  san?: string[]
 }
 
 /**
@@ -56,7 +57,7 @@ let serialCounter = 1000000
  * marked invalid, which is how the mock produces CAs with a valid
  * share below 100 %.
  */
-export const mockCrt = (name: string, wildcard = false, from = -10, to = 80): MockCrt => ({
+export const mockCrt = (name: string, wildcard = false, from = -10, to = 80, san: string[] = []): MockCrt => ({
   name: name.endsWith('.') ? name : name + '.',
   wildcard,
   renewCount: 0,
@@ -65,7 +66,8 @@ export const mockCrt = (name: string, wildcard = false, from = -10, to = 80): Mo
   claimedBy: { name: 'Mock User', email: 'mock@example.com' },
   validFrom: iso(from),
   validTo: iso(to),
-  valid: to > 0
+  valid: to > 0,
+  san
 })
 
 /**
@@ -85,8 +87,10 @@ const initialCrts = (): Record<string, MockCrt[]> => {
   const crts = {
     // 4 certificates, 3 currently valid -> 75 %
     letsencrypt: [
-      mockCrt('example.com', true, -86, 4),            // critical: 4 days left
-      mockCrt('api.example.com', false, -61, 29),      // due: 29 days left
+      // critical: 4 days left, and the one with alternative names
+      mockCrt('example.com', true, -86, 4, ['www.example.com', 'shop.example.com', '*.dev.example.com']),
+      // due: 29 days left, with a name and an address beside the common name
+      mockCrt('api.example.com', false, -61, 29, ['api-v2.example.com', '10.0.0.14']),
       mockCrt('app.example.com', false, -10, 80),      // valid
       mockCrt('legacy.example.com', false, -180, -12)  // expired, still on record
     ],

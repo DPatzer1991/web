@@ -180,7 +180,15 @@
                   >
                     {{ copied === `${c.name}:fullchain` ? 'Copied!' : 'Fullchain' }}
                   </button>
-
+                  <button
+                    type="button"
+                    class="rounded-[8px] border border-[#DCD8E4] bg-white p-1.5 text-[#2457C5] hover:bg-[#F5F8FE]"
+                    title="Show certificate details"
+                    :aria-label="`Show details for ${trimDot(c.name)}`"
+                    @click="details = c"
+                  >
+                    <UIcon name="i-lucide-badge-check" class="size-4" />
+                  </button>
                   <button
                     type="button"
                     class="rounded-[8px] border border-[#DCD8E4] bg-white p-1.5 text-[#4B5063] hover:bg-[#FAFAFD]"
@@ -298,6 +306,14 @@
       </div>
     </template>
 
+        <!-- Certificate details, including the alternative names -->
+    <CertDetails
+      :crt="details"
+      :ca-id="caId"
+      :ca-name="ca?.name || caId"
+      :ca-type="ca?.type"
+      @close="details = null"
+    />
     <!--
       Delete confirmation. Hand-rolled rather than a library dialog so it keeps
       working regardless of the component library in use.
@@ -572,7 +588,16 @@ async function downloadPem(c: Crt, part: 'fullchain' | 'key' | 'cert' | 'chain' 
     useNotification().notify('Download failed: ' + apiErrorText(e), 'error')
   }
 }
+/* --- Details ------------------------------------------------------------ */
 
+/**
+ * The certificate whose details are open; null means no dialog.
+ *
+ * The row object itself is handed over, not a copy, so the PEM the dialog
+ * fetches is cached on the same object the copy and download buttons use.
+ */
+const details = ref<Crt | null>(null)
+  
 /* --- Deletion ----------------------------------------------------------- */
 
 /** Name of the certificate awaiting confirmation; empty means no dialog. */
