@@ -178,7 +178,7 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="flex max-w-155 flex-col gap-1">
             <h4 class="m-0 text-[17px] font-extrabold tracking-[-0.02em] text-[#12172B]">
-              Integrate once, renewals run by themselves 🔁
+              Integrate once, renewals run by themselves without ACM Client Integration 🔁
             </h4>
           </div>
 
